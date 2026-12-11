@@ -1,0 +1,81 @@
+// =====================================================================
+// Sales Performance Dashboard - DAX measures
+// Table names: Sales (fact, from data/sales_data.csv), 'Date' (calendar)
+// Create each in Power BI: Modeling > New measure, paste one block.
+// Expected values on the sample data are in output/findings.md
+// =====================================================================
+
+// ---------- Core KPIs (KPI cards)
+Total Sales = SUM ( Sales[Sales] )
+
+Total Profit = SUM ( Sales[Profit] )
+
+Total Orders = DISTINCTCOUNT ( Sales[Order ID] )
+
+Total Quantity = SUM ( Sales[Quantity] )
+
+AOV = DIVIDE ( [Total Sales], [Total Orders] )
+
+Profit Margin % = DIVIDE ( [Total Profit], [Total Sales] )
+
+// ---------- Contribution / share (respects slicers on other dimensions)
+Profit Share % =
+DIVIDE (
+    [Total Profit],
+    CALCULATE ( [Total Profit], REMOVEFILTERS ( Sales[Region], Sales[City], Sales[State] ) )
+)
+
+Sales Share % =
+DIVIDE (
+    [Total Sales],
+    CALCULATE ( [Total Sales], REMOVEFILTERS ( Sales[Region], Sales[City], Sales[State] ) )
+)
+
+// ---------- Time intelligence (needs the 'Date' table, marked as date table)
+Sales PY = CALCULATE ( [Total Sales], SAMEPERIODLASTYEAR ( 'Date'[Date] ) )
+
+Sales YoY % = DIVIDE ( [Total Sales] - [Sales PY], [Sales PY] )
+
+Profit PY = CALCULATE ( [Total Profit], SAMEPERIODLASTYEAR ( 'Date'[Date] ) )
+
+Profit YoY % = DIVIDE ( [Total Profit] - [Profit PY], [Profit PY] )
+
+Sales YTD = TOTALYTD ( [Total Sales], 'Date'[Date] )
+
+// ---------- Ranking & highlights
+City Profit Rank =
+RANKX ( ALL ( Sales[City] ), [Total Profit], , DESC, DENSE )
+
+Top Region =
+FIRSTNONBLANK (
+    TOPN ( 1, VALUES ( Sales[Region] ), [Total Profit], DESC ),
+    1
+)
+
+Bottom Region =
+FIRSTNONBLANK (
+    TOPN ( 1, VALUES ( Sales[Region] ), [Total Profit], ASC ),
+    1
+)
+
+// Conditional formatting: red for loss-making rows, green otherwise
+Profit Color = IF ( [Total Profit] < 0, "#C94A4A", "#3A9A5B" )
+
+// Dynamic title for the visual header
+Dashboard Subtitle =
+"Sales " & FORMAT ( [Total Sales], "₹#,##0" ) &
+"  |  Profit " & FORMAT ( [Total Profit], "₹#,##0" ) &
+"  |  Margin " & FORMAT ( [Profit Margin %], "0.0%" )
+
+// =====================================================================
+// Calculated table - Calendar (Modeling > New table)
+// =====================================================================
+// Date =
+// ADDCOLUMNS (
+//     CALENDAR ( DATE ( 2023, 1, 1 ), DATE ( 2025, 12, 31 ) ),
+//     "Year", YEAR ( [Date] ),
+//     "Month No", MONTH ( [Date] ),
+//     "Month", FORMAT ( [Date], "MMM" ),
+//     "Year-Month", FORMAT ( [Date], "YYYY-MM" ),
+//     "Quarter", "Q" & QUARTER ( [Date] )
+// )
